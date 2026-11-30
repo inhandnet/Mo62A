@@ -1,0 +1,16 @@
+#!/bin/bash
+# Sign the compressed whole-card image with a separately managed release key.
+set -euo pipefail
+[[ $# == 2 ]] || { echo 'Usage: sign-image SIGNING-FINGERPRINT IMAGE' >&2; exit 2; }
+fingerprint=$1
+[[ "$fingerprint" =~ ^[[:xdigit:]]{40}$ ]]
+file=$(realpath -e -- "$2")
+name=$(basename "$file")
+[[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]]
+cd -- "$(dirname -- "$file")"
+temp=$(mktemp -d .sign-image.XXXXXX)
+trap 'rm -rf -- "$temp"' EXIT
+sha256sum -- "$name" >"$temp/manifest"
+gpg --batch --local-user "$fingerprint" --digest-algo SHA256 --detach-sign --output "$temp/signature" "$temp/manifest"
+mv "$temp/signature" "$name.sha256.sig"
+mv "$temp/manifest" "$name.sha256"

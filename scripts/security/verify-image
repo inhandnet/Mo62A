@@ -1,0 +1,13 @@
+#!/bin/bash
+# The operator supplies a trusted keyring obtained independently of the image.
+set -euo pipefail
+if [[ $# != 2 ]]; then echo 'Usage: verify-image TRUSTED-KEYRING IMAGE' >&2; exit 2; fi
+keyring=$(realpath -e -- "$1")
+image=$(realpath -e -- "$2")
+name=$(basename -- "$image")
+[[ "$name" =~ ^[a-zA-Z0-9._-]+$ ]]
+cd -- "$(dirname -- "$image")"
+gpgv --keyring "$keyring" "$name.sha256.sig" "$name.sha256"
+read -r digest member < "$name.sha256"
+[[ "$digest" =~ ^[a-f0-9]{64}$ && "$member" == "$name" && $(wc -l < "$name.sha256") == 1 ]]
+printf '%s  %s\n' "$digest" "$name" | sha256sum -c -
