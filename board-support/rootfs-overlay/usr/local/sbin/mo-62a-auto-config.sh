@@ -44,7 +44,7 @@ parse_config() {
     return 0
 }
 
-cfg() { echo "${CFG[$1]:-}"; }
+cfg() { printf '%s\n' "${CFG[$1]:-}"; }
 
 # ── Application helpers ─────────────────────────────────────────────────────
 
@@ -54,15 +54,10 @@ install_ssh_key() {
     local key="$1" dest="$2" owner="$3" dir
     dir=$(dirname "$dest")
     mkdir -p "$dir"; chmod 700 "$dir"
-    if [[ "$key" =~ ^(https?|file):// ]]; then
-        if curl -fsSL --max-time 60 "$key" -o "$dest.tmp"; then
-            mv "$dest.tmp" "$dest"
-        else
-            rm -f "$dest.tmp"; log "  WARNING: failed to fetch SSH key from $key"; return 1
-        fi
-    else
-        printf '%s\n' "$key" > "$dest"
-    fi
+    [[ "$key" != *://* ]] || { log "Inline public key required"; return 1; }
+    printf '%s\n' "$key" > "$dest.tmp"
+    ssh-keygen -lf "$dest.tmp" >/dev/null || { rm -f "$dest.tmp"; return 1; }
+    mv "$dest.tmp" "$dest"
     chmod 600 "$dest"
     [ -n "$owner" ] && chown -R "$owner:$owner" "$dir" 2>/dev/null || true
     log "  installed SSH key -> $dest"
@@ -90,25 +85,18 @@ apply_hostname() {
 }
 
 apply_user() {
-    local user pw realname shell key
+    local user shell key
     user=$(cfg user_name)
     [ -n "$user" ] || { log "no user_name set; skipping user creation"; return 0; }
-    pw=$(cfg user_password)
-    realname=$(cfg user_realname); [ -n "$realname" ] || realname="$user"
     shell=$(cfg user_shell); [ -n "$shell" ] || shell="bash"
     if [ ! -x "/bin/$shell" ]; then
         log "  WARNING: /bin/$shell not found; falling back to bash"; shell="bash"
     fi
 
-    if id "$user" >/dev/null 2>&1; then
-        log "User $user already exists; updating shell/password"
-        usermod -s "/bin/$shell" "$user" 2>/dev/null || true
-    else
-        log "Creating user $user (shell /bin/$shell)"
-        useradd -m -s "/bin/$shell" -G sudo -c "$realname" "$user" || {
-            log "  ERROR: useradd failed for $user"; return 1
-        }
-    fi
+    # The account and its password are created by mo62a-enroll before the
+    # network starts; this step only refines it.
+    id "$user" >/dev/null 2>&1 || return 1
+    case "$shell" in bash|zsh) usermod -s "/bin/$shell" "$user" ;; esac
     # Hardware access without sudo, also over SSH: camera and video codecs,
     # GPU, sound, input, serial, GPIO/I2C, Wi-Fi and Bluetooth. docker is
     # left out on purpose because it is equivalent to root.
@@ -120,24 +108,8 @@ apply_user() {
         log "Adding $user to device groups: $groups"
         usermod -aG "$groups" "$user" || log "  WARNING: could not add $user to $groups"
     fi
-    [ -n "$pw" ] && printf '%s:%s\n' "$user" "$pw" | chpasswd
-
-    printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$user" > "/etc/sudoers.d/010-${user}-nopasswd"
-    chmod 440 "/etc/sudoers.d/010-${user}-nopasswd"
-
     key=$(cfg user_ssh_key)
     [ -n "$key" ] && install_ssh_key "$key" "/home/$user/.ssh/authorized_keys" "$user"
-}
-
-apply_root() {
-    local pw key
-    pw=$(cfg root_password)
-    if [ -n "$pw" ]; then
-        log "Setting root password"
-        printf 'root:%s\n' "$pw" | chpasswd
-    fi
-    key=$(cfg root_ssh_key)
-    [ -n "$key" ] && install_ssh_key "$key" "/root/.ssh/authorized_keys" "root"
 }
 
 apply_locale() {
@@ -243,7 +215,6 @@ main() {
 
     apply_hostname
     apply_user
-    apply_root
     apply_locale
     apply_timezone
     apply_wifi

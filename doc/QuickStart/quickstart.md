@@ -150,29 +150,15 @@ The full SDK source code (kernel, device tree, filesystem customisation) is avai
 
 ## 5. First Boot
 
-### 5.1 Boot Sequence
+### 5.1 Set the administrator password
 
-After power is applied, the board boots from the Micro SD card. A normal boot takes approximately **30–45 seconds**. The green Activity LED will blink during boot.
+After flashing the card, you can set `user_password` in `sysconfig.txt` on the BOOT partition before applying power. The default username is `debian`. Use at least 12 characters from three of the following four classes: uppercase, lowercase, digits, and symbols. You can also set the password on the debug serial console at first boot (see section 5.3).
 
-> **Note — First Boot:** On the very first boot, the system automatically expands the root filesystem to fill the SD card. This takes an additional **1–2 minutes**, after which the board reboots automatically. The desktop will appear after the second boot completes. Subsequent boots are normal speed.
+The board sets up the local account, generates SSH host keys, prints the host fingerprint on the serial console and reboots. If the preset password fails validation, setup waits on the serial console. During normal startup the board expands the filesystem and configures the network.
 
-Expected sequence:
+### 5.2 Desktop login
 
-1. U-Boot SPL (R5) → U-Boot (A53) — brief console output
-2. Linux kernel decompresses and loads device tree
-3. systemd brings up services — **on first boot**, filesystem expansion runs here and triggers an automatic reboot
-4. XFCE desktop appears on the HDMI display
-
-### 5.2 Desktop Login
-
-The XFCE desktop loads automatically. Default credentials:
-
-| Field    | Value     |
-|----------|-----------|
-| Username | `debian`  |
-| Password | `temppwd` |
-
-> **First login only:** The default password is valid for one login. You will be prompted to set a new password immediately after logging in. The new password takes effect right away.
+Sign in to XFCE with the username and password from setup. Use the same account for SSH and serial login.
 
 ### 5.3 Serial Console (UART0 Debug Port)
 

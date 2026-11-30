@@ -1,0 +1,6 @@
+[Unit]
+Description=Local Mo 62A account setup
+DefaultDependencies=no
+Requires=mo62a-enroll.service
+After=mo62a-enroll.service
+AllowIsolate=yes

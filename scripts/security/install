@@ -1,0 +1,46 @@
+#!/bin/bash
+set -eu -o pipefail
+root=${1:?rootfs mount}
+[[ "$root" != / && -d "$root/etc/pam.d" ]] || exit 1
+src=$(cd "$(dirname "$0")" && pwd)
+deb=libpam-pwquality_1.4.5-5_arm64.deb
+(cd "$src"; echo "f0996b384d497af8a3802d4bf911005b8fce25b47299c9ff51d48fe9dbc15e7d  $deb" | sha256sum -c -)
+install -m644 "$src/$deb" "$root/tmp/$deb"
+DEBIAN_FRONTEND=noninteractive chroot "$root" dpkg -i "/tmp/$deb"
+rm "$root/tmp/$deb"
+grep -q pam_pwquality.so "$root/etc/pam.d/common-password"
+install -d "$root/etc/security/pwquality.conf.d" "$root/etc/ssh/sshd_config.d"
+cat >"$root/etc/security/pwquality.conf.d/90-mo62a.conf" <<'CONF'
+minlen = 12
+minclass = 3
+maxrepeat = 3
+enforce_for_root
+CONF
+cat >"$root/etc/pam.d/common-auth" <<'PAM'
+auth requisite pam_faillock.so preauth silent
+auth [success=1 default=ignore] pam_unix.so
+auth [default=die] pam_faillock.so authfail
+auth sufficient pam_faillock.so authsucc
+auth required pam_deny.so
+PAM
+cat >"$root/etc/security/faillock.conf" <<'CONF'
+deny = 5
+fail_interval = 900
+unlock_time = 600
+silent
+CONF
+cat >"$root/etc/ssh/sshd_config.d/00-mo62a.conf" <<'CONF'
+PermitRootLogin no
+PermitEmptyPasswords no
+MaxAuthTries 3
+CONF
+rm -f "$root"/etc/ssh/ssh_host_*key{,.pub}
+install -m755 "$src/enroll" "$root/usr/local/sbin/mo62a-enroll"
+install -m644 "$src"/mo62a-enroll.{service,target} "$root/etc/systemd/system/"
+ln -sfn mo62a-enroll.target "$root/etc/systemd/system/default.target"
+systemctl --root="$root" disable rtk-hciattach.service bluetooth.service
+# Disable D-Bus activation until an administrator explicitly enables Bluetooth.
+ln -sfn /dev/null "$root/etc/systemd/system/dbus-org.bluez.service"
+rm -f "$root/var/lib/systemd/random-seed" "$root/var/lib/dbus/machine-id"
+: > "$root/etc/machine-id"
+ln -s /etc/machine-id "$root/var/lib/dbus/machine-id"

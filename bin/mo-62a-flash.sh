@@ -147,7 +147,7 @@ check_image_outputs() {
 }
 
 validate_image_args() {
-  [[ "$IMAGE_VERSION" =~ ^[Vv](0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+  [[ "$IMAGE_VERSION" =~ ^[Vv](0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc[1-9][0-9]*)?$ ]] \
     || die "Version must be Vx.y.z (for example V1.1.0)"
   IMAGE_VERSION="V${IMAGE_VERSION:1}"
   NAME="${IMAGE_PREFIX}-${IMAGE_VERSION}"
@@ -253,6 +253,7 @@ install_rootfs_overlay() {
   fi
   echo "Rootfs overlay installed."
   normalize_rootfs_ownership
+  "$SDK_ROOT/scripts/security/install" "$ROOTFS_MNT"
 }
 
 # The base rootfs archive and earlier overlays can carry the build host's
