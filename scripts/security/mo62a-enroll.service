@@ -1,0 +1,17 @@
+[Unit]
+Description=Set administrator password before network startup
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/boot/firmware /home /etc
+After=local-fs.target systemd-random-seed.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mo62a-enroll
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/console
+TimeoutStartSec=infinity

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Runs on the local debug console before normal boot and network management.
+set -eu -o pipefail
+umask 077
+source /usr/local/sbin/mo-62a-auto-config.sh
+set -eu
+parse_config || true
+user=$(cfg user_name)
+user=${user:-debian}
+if ! [[ "$user" =~ ^[a-z][a-z0-9_-]{0,30}$ ]] || [[ "$user" == root ]]; then
+    echo "Invalid user_name. Correct BOOT/sysconfig.txt and restart." >&2
+    exit 1
+fi
+# Refuse to take over a pre-existing system identity.
+if id "$user" >/dev/null 2>&1; then
+    [[ "$(id -u "$user")" -ge 1000 && "$(id -u "$user")" -lt 60000 ]]
+else
+    useradd -m -s /bin/bash -G sudo -c "${CFG[user_realname]:-$user}" "$user"
+fi
+pw=$(cfg user_password)
+until [[ -n "$pw" ]] && printf '%s:%s\n' "$user" "$pw" | chpasswd; do
+    echo "Set password for $user (12+ characters and 3 character classes)."
+    IFS= read -rs -p 'New password: ' pw
+    echo
+    IFS= read -rs -p 'Confirm password: ' confirm
+    echo
+    if [[ "$pw" != "$confirm" ]]; then echo 'Passwords differ.'; pw=; fi
+done
+unset pw confirm
+usermod -aG sudo "$user"
+ssh-keygen -A
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+if [[ -f "$CONFIG_FILE" ]]; then
+    sed -i -E '/^[[:space:]]*(user_password|root_password|root_ssh_key)[[:space:]]*=/d' "$CONFIG_FILE"
+fi
+# Write the normal boot target only after all mandatory setup steps succeeded.
+sync
+systemctl set-default graphical.target
+sync
+systemctl --no-block reboot

@@ -141,6 +141,10 @@ class OverlayOwnershipTests(unittest.TestCase):
             (source / 'etc/alias').symlink_to('hostname')
             for p in [source, *source.rglob('*')]:
                 os.chown(p, 1000, 1000, follow_symlinks=False)
+            security = base / 'sdk/scripts/security'
+            security.mkdir(parents=True)
+            (security / 'install').write_text('#!/bin/sh\nprintf "%s\\n" "$1" > "$(dirname "$0")/called"\n')
+            (security / 'install').chmod(0o755)
             (target / 'etc').mkdir(parents=True)
             (target / 'var/lib/service').mkdir(parents=True)
             os.chown(target / 'var/lib/service', 123, 123)
@@ -158,6 +162,8 @@ install_rootfs_overlay
             self.assertEqual((target / 'etc/alias').readlink(), Path('hostname'))
             self.assertEqual((target / 'etc/NetworkManager/system-connections/end0.nmconnection').stat().st_mode & 0o777, 0o600)
             self.assertTrue(os.access(target / 'usr/local/bin/demo', os.X_OK))
+            # The security hardening step runs on every overlay installation.
+            self.assertEqual((security / 'called').read_text().strip(), str(target))
 
 
 if __name__ == '__main__':

@@ -19,36 +19,21 @@
 # ============================================================================
 
 # ---- Login user (created with sudo access) --------------------------------
-#  A default account is shipped enabled so the board is usable out of the box.
-#
-#  !!  SECURITY WARNING  !!
-#  The default password below is well known. For your safety, change
-#  'user_password' (and preferably 'user_name') before the first boot, or
-#  change the password immediately after logging in.
+# Set a strong password here before powering on, or set it on the serial
+# console (115200 8N1). Networking starts after enrollment and reboot.
 user_name=debian
-user_password=123456
-# user_realname  - full name shown for the account (optional)
+#user_password=
 #user_realname=MO-62A User
 # user_shell     - login shell: bash or zsh
 #user_shell=bash
-
-# ---- Root account ----------------------------------------------------------
-# root_password  - set a password for the root account (optional; the root
-#                  account stays locked if this is left disabled).
-#                  NOTE: this is for LOCAL console / serial / recovery and for
-#                  'su'. It does NOT enable root login over SSH (sshd keeps its
-#                  default 'prohibit-password'); use root_ssh_key for that.
-#root_password=
 
 # ---- Hostname --------------------------------------------------------------
 # hostname       - device hostname; also its "<hostname>.local" mDNS address
 #hostname=Mo62A
 
 # ---- SSH public keys (optional) --------------------------------------------
-#   Paste a full OpenSSH public key line, or give a URL (http/https/file) to
-#   download the key from, to allow key-based SSH login.
-#user_ssh_key=ssh-ed25519 AAAA...your-public-key... comment
-#root_ssh_key=ssh-ed25519 AAAA...your-public-key... comment
+# Paste the full public key on one line.
+#user_ssh_key=
 
 # ---- Locale & timezone -----------------------------------------------------
 #locale=en_US.UTF-8
