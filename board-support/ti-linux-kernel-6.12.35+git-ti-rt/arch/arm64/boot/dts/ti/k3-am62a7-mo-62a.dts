@@ -446,9 +446,22 @@
 		};
 	};
 
+	/*
+	 * External battery-backed RTC; its alarm can wake the board.
+	 * nINTA -> RTC_INT (10K pull-up to 3V3) -> MCU_SPI0_CS1 (C11) = MCU_GPIO0_1.
+	 * The MCU GPIO controller stays powered in Deep Sleep and MCU Only modes
+	 * and passes the interrupt to the Device Manager as a wake-up event, so the
+	 * alarm interrupt itself is the wake-up interrupt (wakeup-source keeps it
+	 * enabled across suspend).
+	 */
 	pcf85263: rtc@51 {
 		compatible = "nxp,pcf85263";
 		reg = <0x51>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&rtc_int_pins_default>;
+		interrupt-parent = <&mcu_gpio0>;
+		interrupts = <1 IRQ_TYPE_EDGE_FALLING>;
+		wakeup-source;
 	};
 
 	/* On-board BL24C02 EEPROM (2 Kbit / 256 B), 24c02-compatible.
@@ -574,6 +587,14 @@
 
 &main_gpio_intr {
 	status = "okay";
+};
+
+/*
+ * The SoC RTC has no backup battery and restarts from 1970 after power loss;
+ * the battery-backed PCF85263 (rtc0) keeps time and wakes the board.
+ */
+&wkup_rtc0 {
+	status = "disabled";
 };
 
 &main_uart0 {
