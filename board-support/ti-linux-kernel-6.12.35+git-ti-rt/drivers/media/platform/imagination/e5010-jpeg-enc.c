@@ -1539,10 +1539,19 @@ static int e5010_resume(struct device *dev)
 	if (ret < 0)
 		return ret;
 
-	ret = e5010_init_device(e5010);
-	if (ret) {
-		dev_err(dev, "Failed to re-enable e5010 device\n");
-		return ret;
+	/*
+	 * An idle encoder is runtime suspended and stays powered off after
+	 * pm_runtime_force_resume(); touching its registers then raises a
+	 * synchronous external abort. start_streaming() powers it up and
+	 * initialises it on next use, so only an encoder that was active at
+	 * suspend needs re-initialising here.
+	 */
+	if (pm_runtime_active(dev)) {
+		ret = e5010_init_device(e5010);
+		if (ret) {
+			dev_err(dev, "Failed to re-enable e5010 device\n");
+			return ret;
+		}
 	}
 
 	v4l2_m2m_resume(e5010->m2m_dev);
