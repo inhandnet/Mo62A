@@ -41,8 +41,8 @@ export TI_SECURE_DEV_PKG=$(TI_SDK_PATH)/board-support/core-secdev-k3
 ### PLATFORM CONFIG ###
 
 ### rt fragment config ###
-# mo62a_cpufreq.config 必须排在 ti_rt.config 之后，用于覆盖后者关闭的 CONFIG_CPU_FREQ
-RT_FRAGMENT=ti_rt.config mo62a_cpufreq.config
+# mo62a_cpufreq.config、mo62a_pm.config 必须排在 ti_rt.config 之后，分别覆盖后者关闭的 CONFIG_CPU_FREQ 与 CONFIG_SUSPEND
+RT_FRAGMENT=ti_rt.config mo62a_cpufreq.config mo62a_pm.config
 
 #platform
 SOC=am62a
