@@ -9,6 +9,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/slab.h>
+#include <linux/suspend.h>
 #include <linux/tee_drv.h>
 #include <linux/uuid.h>
 
@@ -211,7 +212,15 @@ static int optee_ctx_match(struct tee_ioctl_version_data *ver, const void *data)
 		return 0;
 }
 
-static int optee_rng_probe(struct device *dev)
+/*
+ * The hwrng is backed by a TEE session; optee_rng_start() opens it and
+ * registers the hwrng, optee_rng_stop() undoes both.
+ */
+static struct device *optee_rng_dev;
+static bool optee_rng_active;
+static bool optee_rng_suspended;
+
+static int optee_rng_start(struct device *dev)
 {
 	struct tee_client_device *rng_device = to_tee_client_device(dev);
 	int ret = 0, err = -ENODEV;
@@ -243,13 +252,15 @@ static int optee_rng_probe(struct device *dev)
 	if (err)
 		goto out_sess;
 
-	err = devm_hwrng_register(dev, &pvt_data.optee_rng);
+	pvt_data.dev = dev;
+
+	err = hwrng_register(&pvt_data.optee_rng);
 	if (err) {
 		dev_err(dev, "hwrng registration failed (%d)\n", err);
 		goto out_sess;
 	}
 
-	pvt_data.dev = dev;
+	optee_rng_active = true;
 
 	return 0;
 
@@ -261,10 +272,69 @@ out_ctx:
 	return err;
 }
 
-static int optee_rng_remove(struct device *dev)
+static void optee_rng_stop(void)
 {
+	if (!optee_rng_active)
+		return;
+	hwrng_unregister(&pvt_data.optee_rng);
 	tee_client_close_session(pvt_data.ctx, pvt_data.session_id);
 	tee_client_close_context(pvt_data.ctx);
+	optee_rng_active = false;
+}
+
+/*
+ * The TI AM62x/AM62Ax SDKs document that the OP-TEE hwrng on GP devices is
+ * incompatible with Deep Sleep and MCU Only modes and must be taken off
+ * before suspend to RAM. Release it before the system sleeps and set it up
+ * again after resume.
+ */
+static int optee_rng_pm_notify(struct notifier_block *nb, unsigned long action,
+			       void *data)
+{
+	switch (action) {
+	case PM_SUSPEND_PREPARE:
+	case PM_HIBERNATION_PREPARE:
+		if (optee_rng_active) {
+			optee_rng_stop();
+			optee_rng_suspended = true;
+		}
+		break;
+	case PM_POST_SUSPEND:
+	case PM_POST_HIBERNATION:
+		if (optee_rng_suspended) {
+			optee_rng_suspended = false;
+			if (optee_rng_start(optee_rng_dev))
+				dev_warn(optee_rng_dev, "hwrng not restored after resume\n");
+		}
+		break;
+	}
+
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block optee_rng_pm_nb = {
+	.notifier_call = optee_rng_pm_notify,
+};
+
+static int optee_rng_probe(struct device *dev)
+{
+	int err;
+
+	optee_rng_dev = dev;
+	err = optee_rng_start(dev);
+	if (err)
+		return err;
+
+	register_pm_notifier(&optee_rng_pm_nb);
+
+	return 0;
+}
+
+static int optee_rng_remove(struct device *dev)
+{
+	unregister_pm_notifier(&optee_rng_pm_nb);
+	optee_rng_stop();
+	optee_rng_suspended = false;
 
 	return 0;
 }
