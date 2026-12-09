@@ -1,0 +1,4 @@
+# Give the TPS65931211 PMIC watchdog a stable name. Its watchdogN number depends
+# on probe order (the K3 RTI watchdogs register as well), so systemd uses
+# /dev/watchdog-pmic.
+SUBSYSTEM=="watchdog", KERNEL=="watchdog[0-9]*", DRIVERS=="tps6594-qa-wdt", SYMLINK+="watchdog-pmic"
