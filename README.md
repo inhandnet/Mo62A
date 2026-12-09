@@ -1650,8 +1650,8 @@ The MO-62A is built around the **TI AM62A74** SoC. The top-level block diagram c
     </tr>
     <tr>
       <td align="left">MCU_I2C0</td>
-      <td align="left">PMIC (secondary I2C)</td>
-      <td align="left">—</td>
+      <td align="left">PMIC watchdog (secondary I2C, <code>/dev/i2c-4</code>)</td>
+      <td align="left">0x12</td>
     </tr>
   </tbody>
 </table>
@@ -2390,7 +2390,7 @@ Optional peripheral functions are enabled by booting with the `microSD-periph` e
     <tr>
       <td align="left">WKUP_I2C0</td>
       <td align="left">3 (SDA), 5 (SCL)</td>
-      <td align="left"><code>/dev/i2c-0</code></td>
+      <td align="left"><code>/dev/i2c-3</code></td>
     </tr>
     <tr>
       <td align="left">UART5</td>
@@ -2420,7 +2420,7 @@ Optional peripheral functions are enabled by booting with the `microSD-periph` e
   </tbody>
 </table>
 
-> When peripheral mode is active, I2C bus numbering shifts: `i2c-0` = WKUP\_I2C0 (expansion pins 3/5), `i2c-1` = main\_i2c0, `i2c-2` = main\_i2c1 (HDMI), `i2c-3` = main\_i2c2 (camera).
+> I2C bus numbers are fixed by device-tree aliases and do not change with the boot mode: `i2c-0` = main\_i2c0, `i2c-1` = main\_i2c1 (HDMI), `i2c-2` = main\_i2c2 (camera), `i2c-3` = WKUP\_I2C0 (expansion pins 3/5, peripheral mode only), `i2c-4` = MCU\_I2C0 (PMIC watchdog). Before V1.1.3, peripheral mode moved WKUP\_I2C0 to `i2c-0` and shifted the main buses.
 
 To switch back to GPIO mode, reboot and select the `microSD` label at the U-Boot menu.
 

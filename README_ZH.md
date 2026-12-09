@@ -1372,8 +1372,8 @@ MO-62A 以 **TI AM62A74** SoC 为核心，顶层框图连接以下子系统：
     </tr>
     <tr>
       <td align="left">MCU_I2C0</td>
-      <td align="left">PMIC（从 I2C）</td>
-      <td align="left">—</td>
+      <td align="left">PMIC 看门狗（从 I2C，<code>/dev/i2c-4</code>）</td>
+      <td align="left">0x12</td>
     </tr>
   </tbody>
 </table>
