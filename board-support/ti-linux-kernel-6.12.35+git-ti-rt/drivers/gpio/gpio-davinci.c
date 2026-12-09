@@ -241,6 +241,14 @@ static int davinci_gpio_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 
+	/*
+	 * A controller marked as a wake-up source must stay powered while the
+	 * system sleeps; on K3 SoCs its TI SCI power domain then asks the Device
+	 * Manager to keep it on, so a low power mode with GPIO wake-up is used.
+	 */
+	if (device_property_read_bool(dev, "wakeup-source"))
+		device_init_wakeup(dev, true);
+
 	return 0;
 }
 

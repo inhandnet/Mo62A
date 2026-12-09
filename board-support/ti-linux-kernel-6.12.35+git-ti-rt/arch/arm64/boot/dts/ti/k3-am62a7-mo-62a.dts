@@ -357,6 +357,14 @@
 	status = "okay";
 	pinctrl-names = "default";
 	pinctrl-0 = <&mcu_gpio0_pins_default>;
+	/*
+	 * The PCF85263 alarm (MCU_GPIO0_1) wakes the board. Keeping the MCU GPIO
+	 * controller as a wake-up source makes the Device Manager choose Deep
+	 * Sleep, where MCU GPIOs stay powered; without it, and with no other
+	 * wake-up source enabled, it could choose I/O Only Plus DDR, which does
+	 * not support GPIO wake-up.
+	 */
+	wakeup-source;
 };
 
 &main_i2c0 {
