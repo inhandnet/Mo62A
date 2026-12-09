@@ -168,6 +168,8 @@ struct k3_r5_core {
  * @core: cached pointer to r5 core structure being used
  * @rmem: reserved memory regions data
  * @num_rmems: number of reserved memory regions
+ * @suspend_qos: resume latency request kept while the firmware did not answer
+ *		 a suspend request
  */
 struct k3_r5_rproc {
 	struct device *dev;
@@ -182,6 +184,7 @@ struct k3_r5_rproc {
 	struct completion suspend_comp;
 	struct notifier_block pm_notifier;
 	u32 suspend_status;
+	struct dev_pm_qos_request suspend_qos;
 };
 
 /**
@@ -524,7 +527,6 @@ static int k3_r5_suspend(struct rproc *rproc)
 	struct k3_r5_rproc *kproc = rproc->priv;
 	unsigned long msg = RP_MBOX_SUSPEND_SYSTEM;
 	unsigned long to = msecs_to_jiffies(5000);
-	struct dev_pm_qos_request qos_req;
 	struct device *dev = kproc->dev;
 	int ret = 0;
 
@@ -545,8 +547,14 @@ static int k3_r5_suspend(struct rproc *rproc)
 	ret = wait_for_completion_timeout(&kproc->suspend_comp, to);
 	if (ret == 0) {
 		dev_err(dev, "%s: timedout waiting for rproc completion event\n", __func__);
-		/* Set constraint to keep the device on */
-		dev_pm_qos_add_request(kproc->dev, &qos_req, DEV_PM_QOS_RESUME_LATENCY, 0);
+		/*
+		 * Set constraint to keep the device on. Mo 62A: the request has to
+		 * outlive this function, so it lives in kproc and is removed after
+		 * resume; it used to be a local variable left on the QoS list.
+		 */
+		if (!dev_pm_qos_request_active(&kproc->suspend_qos))
+			dev_pm_qos_add_request(kproc->dev, &kproc->suspend_qos,
+					       DEV_PM_QOS_RESUME_LATENCY, 0);
 		return 0;
 	}
 
@@ -631,10 +639,50 @@ static int r5f_pm_notifier_call(struct notifier_block *bl,
 	case PM_POST_HIBERNATION:
 	case PM_POST_RESTORE:
 	case PM_POST_SUSPEND:
+		if (dev_pm_qos_request_active(&kproc->suspend_qos))
+			dev_pm_qos_remove_request(&kproc->suspend_qos);
 		if (rproc->state == RPROC_SUSPENDED)
 			return k3_r5_resume(rproc);
 		break;
 	}
+	return 0;
+}
+
+/*
+ * Mo 62A: the default MCU R5F firmware does not take part in the
+ * suspend-to-idle handshake: it answers with a cancel, or sometimes not at
+ * all. Before devices suspend, stop the core the normal way, as writing
+ * "stop" to its remoteproc state does; the PM notifier boots it again after
+ * resume. If the core does not stop, the suspend is aborted. Deep Sleep keeps
+ * the handshake in k3_r5_suspend_late().
+ */
+static int k3_r5_prepare(struct device *dev)
+{
+	struct k3_r5_cluster *cluster = dev_get_drvdata(dev);
+	struct k3_r5_core *core;
+	int ret;
+
+	if (pm_suspend_target_state != PM_SUSPEND_TO_IDLE)
+		return 0;
+
+	list_for_each_entry(core, &cluster->cores, elem) {
+		struct rproc *rproc = core->rproc;
+		struct k3_r5_rproc *kproc = rproc->priv;
+
+		if (!kproc->pm_notifier.notifier_call ||
+		    rproc->state != RPROC_RUNNING)
+			continue;
+
+		ret = rproc_shutdown(rproc);
+		if (ret) {
+			dev_err(kproc->dev, "failed to stop the core for suspend-to-idle: %d\n",
+				ret);
+			return -EBUSY;
+		}
+		rproc->state = RPROC_SUSPENDED;
+		dev_info(kproc->dev, "stopped the core for suspend-to-idle\n");
+	}
+
 	return 0;
 }
 
@@ -643,6 +691,10 @@ static int k3_r5_suspend_late(struct device *dev)
 	struct k3_r5_cluster *cluster = dev_get_drvdata(dev);
 	struct k3_r5_core *core;
 	int ret = 0;
+
+	/* Mo 62A: suspend-to-idle is handled in k3_r5_prepare() */
+	if (pm_suspend_target_state == PM_SUSPEND_TO_IDLE)
+		return 0;
 
 	list_for_each_entry(core, &cluster->cores, elem) {
 		struct k3_r5_rproc *kproc;
@@ -2107,6 +2159,7 @@ static const struct of_device_id k3_r5_of_match[] = {
 MODULE_DEVICE_TABLE(of, k3_r5_of_match);
 
 static const struct dev_pm_ops k3_r5_pm_ops = {
+	.prepare = pm_sleep_ptr(k3_r5_prepare),
 	LATE_SYSTEM_SLEEP_PM_OPS(k3_r5_suspend_late, NULL)
 };
 
