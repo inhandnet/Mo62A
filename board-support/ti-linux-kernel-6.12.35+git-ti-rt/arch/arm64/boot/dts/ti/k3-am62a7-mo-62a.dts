@@ -559,6 +559,12 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&main_mmc1_pins_default>;
 	disable-wp;
+	/*
+	 * Keep the root microSD card at 3.3 V high speed. After Deep Sleep the
+	 * card is re-initialised on first access; in 1.8 V UHS (SDR104) mode the
+	 * system hung at that point, at 3.3 V it resumes reliably.
+	 */
+	no-1-8-v;
 };
 
 &sdhci2 {
