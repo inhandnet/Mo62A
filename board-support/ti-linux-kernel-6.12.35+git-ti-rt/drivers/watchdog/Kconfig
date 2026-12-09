@@ -639,6 +639,17 @@ config K3_RTI_WATCHDOG
 	  Say Y here if you want to include support for the K3 watchdog
 	  timer (RTI module) available in the K3 generation of processors.
 
+config TPS6594_QA_WATCHDOG
+	tristate "TI TPS6594 Q&A PMIC watchdog"
+	depends on I2C
+	select WATCHDOG_CORE
+	help
+	  Say Y or M here to support the question-and-answer watchdog of the
+	  TI TPS6593/TPS6594 PMIC family, such as the TPS65931211 on Mo 62A,
+	  on its dedicated I2C2 interface. A kernel thread answers the PMIC
+	  questions while user space keeps /dev/watchdog alive. The watchdog
+	  is paused before system suspend and restarted afterwards.
+
 config ORION_WATCHDOG
 	tristate "Orion watchdog"
 	depends on ARCH_ORION5X || ARCH_DOVE || MACH_DOVE || ARCH_MVEBU || COMPILE_TEST
