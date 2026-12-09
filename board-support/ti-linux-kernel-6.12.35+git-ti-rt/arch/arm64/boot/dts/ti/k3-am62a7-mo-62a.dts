@@ -31,6 +31,17 @@
 		rtc0    = &pcf85263;
 		rtc1    = &tps659312;
 		ethernet0 = &cpsw_port1;
+		/*
+		 * Fixed I2C bus numbers. i2c-0..2 match the default numbering, so
+		 * the camera bus on header pins 27/28 stays i2c-2. Header pins 3/5
+		 * (WKUP_I2C0, peripheral overlay) are i2c-3; the PMIC watchdog bus
+		 * is i2c-4. Enabling an overlay no longer renumbers the other buses.
+		 */
+		i2c0 = &main_i2c0;
+		i2c1 = &main_i2c1;
+		i2c2 = &main_i2c2;
+		i2c3 = &wkup_i2c0;
+		i2c4 = &mcu_i2c0;
 	};
 
 	chosen {
@@ -913,6 +924,22 @@
 /* Pins 3,5: WKUP_I2C0 disabled — pads default to MCU_GPIO0_19/20 (BCM_GPIO3/2) */
 &wkup_i2c0 {
 	status = "disabled";
+};
+
+&mcu_i2c0 {
+	/*
+	 * PMIC I2C2 (TPS65931211 GPIO1/GPIO2), used only for the PMIC
+	 * question-and-answer watchdog at 0x12.
+	 */
+	pinctrl-names = "default";
+	pinctrl-0 = <&mcu_i2c0_pins_default>;
+	clock-frequency = <100000>;
+	status = "okay";
+
+	pmic_wdt: watchdog@12 {
+		compatible = "ti,tps6594-qa-wdt";
+		reg = <0x12>;
+	};
 };
 
 /* Pins 19,21,23,24,26: SPI0 disabled — pads default to GPIO1_15–19 (BCM_GPIO7–11) */
