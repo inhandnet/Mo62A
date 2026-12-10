@@ -1,0 +1,51 @@
+Mo62A MCU R5F default firmware: MCU console
+===========================================
+
+/usr/lib/firmware/am62a-mcu-r5f0_0-fw links to mo62a-mcu-console.out, which Linux
+loads on the MCU R5F (79000000.r5f) at boot and after Deep Sleep.
+
+The firmware is the TI MCU+ SDK example ipc_rpmsg_echo_linux (MCU+ SDK for AM62Ax
+11.01.00.16) with a text console added. IPC with the DM R5F and the C7x is set to
+NONE, so the firmware talks to Linux only. The unmodified TI example synchronizes
+with those cores at every start and stops answering on the fifth start after a
+board boot; that also made suspend-to-idle fail after four cycles.
+
+Source:  https://github.com/inhandnet/mo-examples, products/mo62a/r5f/mcu-console
+SHA-256: b74622b86f0a237ae103791df5d7f20f0d6a45ee2ca46127b83b2aa9f18ea693  mo62a-mcu-console.out (59316 bytes)
+
+The TI example firmware is still installed. To boot it instead:
+  sudo ln -sfn /opt/ti/firmware/am62a-mcu-r5f0_0-fw /lib/firmware/am62a-mcu-r5f0_0-fw
+  sudo reboot
+
+Licensing: the console code is covered by LICENSE-console in this directory; the
+TI MCU+ SDK code in the firmware is under the following license.
+
+Copyright (C) 2021-2024 Texas Instruments Incorporated
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+  Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+
+  Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the
+  distribution.
+
+  Neither the name of Texas Instruments Incorporated nor the names of
+  its contributors may be used to endorse or promote products derived
+  from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
