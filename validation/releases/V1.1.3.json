@@ -1,0 +1,194 @@
+{
+ "version": "V1.1.3",
+ "commit": "1896d93877ed43477a5fc0f35436ef039cef8b38",
+ "image": {
+  "name": "mo62a-trixie-xfce-V1.1.3.img.xz",
+  "sha256": "00d10b19272d948b85e33dfa32d6710817c597bdfa19f181c2016bb6bcb003d3"
+ },
+ "kernel": "6.12.35",
+ "board": "Mo62A, 2 GB",
+ "date": "2026-12-11",
+ "tester": "weiyf (card handling, power readings, publishing decision); validation over SSH and the serial console by Claude Code",
+ "result": "passed",
+ "companions": {
+  "mo-tools": "V1.0.2",
+  "mo-models": "V1.0.2",
+  "mo-examples": "V1.0.2"
+ },
+ "tests": [
+  {
+   "id": "image-checksum",
+   "item": "Draft image SHA-256 matches SHA256SUMS and the release-key signature",
+   "result": "passed",
+   "evidence": "Downloaded on 2026-12-11: SHA-256 00d10b19…bb6bcb003d3 matches the draft SHA256SUMS; signed with the release key C8DF F666 B62E D518 696B CCE6 E8C8 421A 061C 3C72, gpgv Good signature."
+  },
+  {
+   "id": "image-flash",
+   "item": "Draft image flashed to microSD and booted",
+   "result": "skipped",
+   "evidence": "Not done. The product owner decided to publish on the results below, taken on V1.1.3-rc6: a local build of source commit 7f309c41ff whose tree (8f41b3f4…) is identical to the tag commit 1896d938, signed with a bench key and flashed with sysconfig.txt presetting the user password, hostname and SSH key. All results below refer to that build unless another one is named."
+  },
+  {
+   "id": "boot",
+   "item": "Boots to the desktop; uname -r and /etc/os-release match release.json",
+   "result": "passed",
+   "evidence": "systemctl is-system-running = running, no failed units; uname -r 6.12.35 (PREEMPT_RT); /etc/os-release Debian GNU/Linux 13 (trixie); HDMI-A-1 connected, XFCE login screen."
+  },
+  {
+   "id": "first-boot",
+   "item": "First boot applies sysconfig.txt and creates per-device host keys",
+   "result": "passed",
+   "evidence": "Hostname mo62a-v113rc6, user debian and the SSH key from sysconfig.txt applied; the board rebooted once on first boot; the ED25519 host key fingerprint on the serial console matched ssh-keyscan."
+  },
+  {
+   "id": "login",
+   "item": "SSH login with the configured user; sudo needs the password",
+   "result": "passed",
+   "evidence": "Key login as debian; sudo accepted the preset password via -S."
+  },
+  {
+   "id": "discovery",
+   "item": "Discovery answers with the address on the requester route",
+   "result": "skipped",
+   "evidence": "Not checked; avahi-daemon is active."
+  },
+  {
+   "id": "ethernet",
+   "item": "Ethernet link and DHCP address",
+   "result": "passed",
+   "evidence": "end0 up at 1 Gb/s full duplex with a DHCP address, also after every sleep cycle. Throughput was not measured."
+  },
+  {
+   "id": "wifi-scan",
+   "item": "Wi-Fi scan",
+   "result": "passed",
+   "evidence": "iw dev wlan0 scan listed 63 networks."
+  },
+  {
+   "id": "wifi-connect",
+   "item": "Wi-Fi connect",
+   "result": "skipped",
+   "evidence": "Not tested; no test network credentials on the bench."
+  },
+  {
+   "id": "wifi-private-commands",
+   "item": "Wi-Fi driver private commands need administrator rights",
+   "result": "passed",
+   "evidence": "iwpriv wlan0 lists 42 mp_* commands; mp_query as nobody and as debian: Operation not permitted; as root: exit code 0."
+  },
+  {
+   "id": "bluetooth",
+   "item": "Bluetooth controller comes up when started (off by default since V1.1.2)",
+   "result": "passed",
+   "evidence": "bluetooth and rtk-hciattach are disabled by default; after systemctl start rtk-hciattach bluetooth, hci0 78:BE:81:1F:F7:73 powered on; both services stopped again."
+  },
+  {
+   "id": "display-audio",
+   "item": "HDMI output; analog and HDMI audio cards have distinct names",
+   "result": "passed",
+   "evidence": "HDMI-A-1 connected, 1920x1080 restored after each resume; ALSA cards AM62AxSKEVM (tlv320aic3x) and HDMI. Playback was not tested."
+  },
+  {
+   "id": "camera-csi",
+   "item": "IMX219 detected with the camera overlay; H.264 decode starts",
+   "result": "skipped",
+   "evidence": "No IMX219 connected (imx219 probe -121); H.264 decode not tested."
+  },
+  {
+   "id": "camera-usb",
+   "item": "USB camera capture",
+   "result": "passed",
+   "evidence": "UGREEN Camera 4K (UVC) as /dev/video3; GStreamer captured 150 MJPEG 1280x720 frames (exit code 0); OpenCV decoded 100 frames without a failed read."
+  },
+  {
+   "id": "edgeai-demo",
+   "item": "edgeai-demo status and run",
+   "result": "skipped",
+   "evidence": "The demo needs the IMX219 camera, which was not connected."
+  },
+  {
+   "id": "ai-npu",
+   "item": "AI inference on the C7x",
+   "result": "passed",
+   "evidence": "ONNX Runtime TIDL: RegNetX-200MF 147/147 nodes offloaded, mean 8.25 ms; USB camera to YOLOX-nano 416x416: 329/329 nodes offloaded, 11.2 ms per inference, 21 frames/s end to end (no detections above 0.4 in the scene, highest 0.37)."
+  },
+  {
+   "id": "ai-after-sleep",
+   "item": "AI inference after Deep Sleep and suspend-to-idle",
+   "result": "passed",
+   "evidence": "RegNetX-200MF 147/147 nodes after 10 suspend-to-idle cycles (8.17 ms) and after 3 Deep Sleep cycles (8.22 ms)."
+  },
+  {
+   "id": "companion-mo-tools",
+   "item": "mo-tools board test on this image",
+   "result": "skipped",
+   "evidence": "Not run."
+  },
+  {
+   "id": "companion-mo-models",
+   "item": "mo-models tool run on this image",
+   "result": "passed",
+   "evidence": "benchmarks/benchmark-inference.py from mo-models ran the measurements in ai-npu and ai-after-sleep."
+  },
+  {
+   "id": "companion-mo-examples",
+   "item": "mo-examples firmware on this image",
+   "result": "passed",
+   "evidence": "The mo-examples MCU console firmware (mo62a-mcu-console.out, 59316 bytes, SHA-256 b74622b8…a693) is the default MCU R5F firmware and was restarted in every suspend-to-idle cycle."
+  },
+  {
+   "id": "security",
+   "item": "SBOM attached; OP-TEE and crypto devices present",
+   "result": "passed",
+   "evidence": "mo62a-trixie-xfce-V1.1.3.spdx.json attached to the draft; /dev/tee0 and /dev/teepriv0 present; hwrng optee-rng; cryptodev loads with modprobe and creates /dev/crypto."
+  },
+  {
+   "id": "admin-password",
+   "item": "No default password; administrator password from sysconfig.txt (V1.1.2)",
+   "result": "passed",
+   "evidence": "Password preset in sysconfig.txt accepted; sudo requires it. The serial-console password prompt and lockout were tested on V1.1.3-rc1 on 2026-12-01 and not repeated."
+  },
+  {
+   "id": "deep-sleep",
+   "item": "Deep Sleep woken by the external RTC at the set time",
+   "result": "passed",
+   "evidence": "Random 30-300 s cycles: V1.1.3-rc2 30/30, V1.1.3-rc5 10/10, plus 3/3 x 30 s on rc6. Every wake source 0x20; RTC after wake 4 s after the alarm, never before; checked against host serial timestamps."
+  },
+  {
+   "id": "suspend-to-idle",
+   "item": "Suspend-to-idle woken by the external RTC",
+   "result": "passed",
+   "evidence": "30/30 (V1.1.3-rc5) and 10/10 (rc6) x 30 s; RTC after wake 2 s after the alarm; MCU R5F running after every wake."
+  },
+  {
+   "id": "microsd",
+   "item": "Root microSD in 3.3 V high-speed mode",
+   "result": "passed",
+   "evidence": "mmc1 50 MHz, 3.30 V, timing sd high-speed; sequential read 21.8 MB/s, write 18.3 MB/s."
+  },
+  {
+   "id": "pmic-watchdog",
+   "item": "PMIC watchdog resets a hung system and reports it",
+   "result": "passed",
+   "evidence": "On V1.1.3-rc5 (same kernel and configuration): reset 62.6 s after the last keepalive; next boot logged the watchdog reset, bootstatus 32 in sysfs and via ioctl; systemd took /dev/watchdog-pmic over again. On rc6: state active, timeout 60, bootstatus 0."
+  },
+  {
+   "id": "i2c-numbers",
+   "item": "Fixed I2C bus numbers",
+   "result": "passed",
+   "evidence": "i2c-0 20000000, i2c-1 20010000, i2c-2 20020000, i2c-4 4900000 (PMIC watchdog 4-0012); the microSD-i2c0 entry adds i2c-3 on 2b200000 (tested on V1.1.3-rc2)."
+  },
+  {
+   "id": "mcu-r5f-default",
+   "item": "MCU R5F boots the MCU console firmware; TI example kept",
+   "result": "passed",
+   "evidence": "79000000.r5f running, firmware size 59316 bytes; /lib/firmware/am62a-mcu-r5f0_0-fw links to mo62a-mcu-console.out; /opt/ti/firmware/am62a-mcu-r5f0_0-fw present."
+  },
+  {
+   "id": "image-identity",
+   "item": "/etc/mo-62a-release describes the image",
+   "result": "passed",
+   "evidence": "MO_IMAGE_VERSION V1.1.3-rc6, MO_SOURCE_COMMIT 7f309c41ff839d7c50745c4b5ec27c3a0e40bd35, MO_SOURCE_DIRTY 0, MO_KERNEL 6.12.35 = uname -r; mo-version prints the same version."
+  }
+ ]
+}
