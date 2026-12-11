@@ -21,7 +21,10 @@ MODEL_ZOO="${EDGEAI_MODEL_ZOO:-/opt/model_zoo}"
 CSI_CONF="/etc/csi-camera/csi-camera.conf"
 PY_APP="${EDGEAI_APP:-/opt/edgeai-gst-apps/apps_python/app_edgeai.py}"
 CPP_APP="${EDGEAI_CPP_APP:-/usr/local/bin/app_edgeai}"
-RPROC=/sys/class/remoteproc/remoteproc0/state
+# remoteproc numbers follow probe order and can change between boots, so find
+# the C7x DSP (7e000000.dsp) by name instead of assuming remoteproc0.
+RPROC=$(grep -lx '7e000000.dsp' /sys/class/remoteproc/remoteproc*/name 2>/dev/null | head -n 1)
+RPROC=${RPROC:+${RPROC%/name}/state}
 SELF=/usr/local/bin/edgeai-demo
 
 c_yel=$'\e[33m'; c_dim=$'\e[2m'; c_rst=$'\e[0m'
@@ -208,6 +211,7 @@ kill_app() {
     pkill -KILL -f "$CPP_APP" 2>/dev/null || true
 }
 c7x_reset() {
+    [ -n "$RPROC" ] || { err "C7x remote processor not found; skipping its reset"; return 0; }
     echo stop > "$RPROC" 2>/dev/null || true; sleep 2
     echo start > "$RPROC" 2>/dev/null || true; sleep 4
 }
