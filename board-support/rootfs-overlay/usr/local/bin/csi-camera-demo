@@ -17,7 +17,10 @@ MODEL_ZOO="${CSI_MODEL_ZOO:-/opt/model_zoo}"
 CONF_DIR="${CSI_CONF_DIR:-/etc/csi-camera/cameras.d}"
 SELECTED="${CSI_SELECTED:-/etc/csi-camera/selected}"
 APP="${CSI_APP:-/opt/edgeai-gst-apps/apps_python/app_edgeai.py}"
-RPROC=/sys/class/remoteproc/remoteproc0/state
+# remoteproc numbers follow probe order and can change between boots, so find
+# the C7x DSP (7e000000.dsp) by name instead of assuming remoteproc0.
+RPROC=$(grep -lx '7e000000.dsp' /sys/class/remoteproc/remoteproc*/name 2>/dev/null | head -n 1)
+RPROC=${RPROC:+${RPROC%/name}/state}
 SELF=/usr/local/bin/csi-camera-demo
 
 c_grn=$'\e[32m'; c_yel=$'\e[33m'; c_dim=$'\e[2m'; c_rst=$'\e[0m'
@@ -116,7 +119,7 @@ EOF
 
 # ---- 跑 demo(稳健: 清残留/停桌面/c7x reset/预热/退出恢复) ------------------
 kill_app() { pkill -KILL -f "^python3 .*app_edgeai\.py" 2>/dev/null || true; }
-c7x_reset() { echo stop > "$RPROC" 2>/dev/null || true; sleep 1; echo start > "$RPROC" 2>/dev/null || true; sleep 3; }
+c7x_reset() { [ -n "$RPROC" ] || return 0; echo stop > "$RPROC" 2>/dev/null || true; sleep 1; echo start > "$RPROC" 2>/dev/null || true; sleep 3; }
 cleanup()  { kill_app; systemctl start lightdm 2>/dev/null || true; }
 
 cmd_run() {

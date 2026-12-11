@@ -43,5 +43,37 @@ class CameraStatusTests(unittest.TestCase):
             self.assertNotIn('None found', output)
 
 
+
+class C7xLookupTests(unittest.TestCase):
+    """The demos must reset the C7x DSP whatever remoteproc number it has."""
+
+    def lookup(self, script_name, processors):
+        source = (Path(__file__).resolve().parents[1] /
+                  'board-support/rootfs-overlay/usr/local/bin' / script_name).read_text()
+        lines = [line for line in source.splitlines() if line.startswith('RPROC=')]
+        self.assertEqual(len(lines), 2)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for number, name in enumerate(processors):
+                node = root / f'remoteproc{number}'
+                node.mkdir()
+                (node / 'name').write_text(name + '\n')
+            code = '\n'.join(lines).replace('/sys/class/remoteproc/', str(root) + '/')
+            result = subprocess.run(['bash', '-c', code + '\nprintf %s "$RPROC"'],
+                                    text=True, capture_output=True, check=True).stdout
+            return result.replace(str(root) + '/', '')
+
+    def test_finds_the_dsp_after_the_mcu_r5f(self):
+        for script in ('edgeai-demo', 'csi-camera-demo'):
+            self.assertEqual(self.lookup(script, ['79000000.r5f', '7e000000.dsp', '78000000.r5f']),
+                             'remoteproc1/state')
+            self.assertEqual(self.lookup(script, ['7e000000.dsp', '79000000.r5f', '78000000.r5f']),
+                             'remoteproc0/state')
+
+    def test_no_dsp_gives_an_empty_path(self):
+        for script in ('edgeai-demo', 'csi-camera-demo'):
+            self.assertEqual(self.lookup(script, ['79000000.r5f', '78000000.r5f']), '')
+
+
 if __name__ == '__main__':
     unittest.main()
