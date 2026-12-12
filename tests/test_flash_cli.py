@@ -151,7 +151,7 @@ mock_step() {
 for step in build_factory_deb create_sparse_image partition_image_mbr copy_boot_files \
   img_extract_rootfs_tarball install_kernel_modules_into_rootfs \
   install_external_apps_into_rootfs install_external_drivers_into_rootfs \
-  install_rootfs_overlay write_release_file compress_outputs write_checksums; do
+  install_rootfs_overlay write_release_file check_rootfs_ownership compress_outputs write_checksums; do
   eval "$step() { mock_step $step; }"
 done
 attach_loop() { LOOPDEV=/dev/mock-loop; }
@@ -179,7 +179,8 @@ main "$@"
             "build_factory_deb", "create_sparse_image", "partition_image_mbr", "copy_boot_files",
             "img_extract_rootfs_tarball", "install_kernel_modules_into_rootfs",
             "install_external_apps_into_rootfs", "install_external_drivers_into_rootfs",
-            "install_rootfs_overlay", "write_release_file", "compress_outputs", "write_checksums",
+            "install_rootfs_overlay", "write_release_file", "check_rootfs_ownership",
+            "compress_outputs", "write_checksums",
         ]])
         self.assertEqual(list(self.output.iterdir()), [])  # lock released
 
@@ -230,6 +231,9 @@ main
             body = re.search(r"^" + name + r"\(\) \{(.*?)^\}", source, re.M | re.S)
             self.assertIsNotNone(body)
             self.assertEqual(re.findall(r"^  (install_[a-z_]+)$", body[1], re.M), expected)
+            # The ownership check is the last write-side step, right after the image identity.
+            steps = re.findall(r"^  ([a-z_]+)$", body[1], re.M)
+            self.assertEqual(steps[steps.index("write_release_file") + 1], "check_rootfs_ownership")
 
 
 if __name__ == "__main__":
