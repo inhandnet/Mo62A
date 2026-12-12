@@ -330,24 +330,40 @@ write_release_file() {
   echo "Wrote $target ($IMAGE_VERSION, built $IMAGE_DATE)"
 }
 
-# The base rootfs archive and earlier overlays can carry the build host's
-# UID/GID (1000) onto system paths such as /etc/fstab or /usr/include. Any
-# such entry outside /home belongs to root on a fresh image; also drop the
-# group-write bit that a umask 002 checkout leaves on them.
+# The base rootfs archive, earlier overlays and locally built applications can carry
+# the account that built them onto system paths such as /etc/fstab or
+# /usr/include: UID/GID 1000 on a developer machine, 1001 on a GitHub-hosted
+# runner. Any entry outside /home owned by a regular account (1000-60000)
+# belongs to root on a fresh image; also drop the group-write bit that a
+# umask 002 checkout leaves on them. Debian system accounts are below 1000 and
+# nobody/nogroup is 65534, so packaged ownership is kept.
+rootfs_regular_owner_entries() {
+  find "$ROOTFS_MNT" -xdev -path "$ROOTFS_MNT/home" -prune -o \
+    \( \( -uid +999 -uid -60001 \) -o \( -gid +999 -gid -60001 \) \) -print0 2>/dev/null
+}
+
 normalize_rootfs_ownership() {
   [[ -d "${ROOTFS_MNT:-}" ]] || return 0
   local count
-  count=$(find "$ROOTFS_MNT" -xdev -path "$ROOTFS_MNT/home" -prune -o \
-            \( -uid 1000 -o -gid 1000 \) -print 2>/dev/null | wc -l)
+  count=$(rootfs_regular_owner_entries | tr -cd '\0' | wc -c)
   if (( count > 0 )); then
-    echo "Normalizing ownership of $count rootfs entries owned by UID/GID 1000 -> root"
-    find "$ROOTFS_MNT" -xdev -path "$ROOTFS_MNT/home" -prune -o \
-      \( -uid 1000 -o -gid 1000 \) -print0 2>/dev/null | xargs -0 -r chown -h 0:0
+    echo "Normalizing ownership of $count rootfs entries owned by a regular UID/GID (1000-60000) -> root"
+    rootfs_regular_owner_entries | xargs -0 -r chown -h 0:0
     find "$ROOTFS_MNT" -xdev -path "$ROOTFS_MNT/home" -prune -o \
       \( -type f -o -type d \) -perm -g+w ! -path "$ROOTFS_MNT/tmp" ! -path "$ROOTFS_MNT/var/tmp" \
       ! -path "$ROOTFS_MNT/var/mail" ! -path "$ROOTFS_MNT/var/lock" ! -path "$ROOTFS_MNT/var/local" \
       ! -path "$ROOTFS_MNT/dev/*" -print0 2>/dev/null | xargs -0 -r chmod g-w
   fi
+  check_rootfs_ownership
+}
+
+# Fail the build if any entry outside /home is still owned by a regular account.
+# Runs again after the last write to the rootfs.
+check_rootfs_ownership() {
+  [[ -d "${ROOTFS_MNT:-}" ]] || return 0
+  local count
+  count=$(rootfs_regular_owner_entries | tr -cd '\0' | wc -c)
+  (( count == 0 )) || die "$count rootfs entries outside /home are still owned by a regular UID/GID (1000-60000)"
 }
 
 build_factory_deb() {
@@ -797,6 +813,7 @@ sd_extract_rootfs() {
   install_external_drivers_into_rootfs
   install_rootfs_overlay
   write_release_file
+  check_rootfs_ownership
   sync
 }
 
@@ -1039,6 +1056,7 @@ run_image_flow() {
   install_external_drivers_into_rootfs
   install_rootfs_overlay
   write_release_file
+  check_rootfs_ownership
 
   sync
   umount "$BOOT_MNT";   rmdir "$BOOT_MNT"   || true; BOOT_MNT=""
