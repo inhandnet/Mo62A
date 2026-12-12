@@ -2,7 +2,7 @@ Mo62A MCU R5F default firmware: MCU console
 ===========================================
 
 /usr/lib/firmware/am62a-mcu-r5f0_0-fw links to mo62a-mcu-console.out, which Linux
-loads on the MCU R5F (79000000.r5f) at boot and after Deep Sleep.
+loads on the MCU R5F (79000000.r5f) at boot and after suspend-to-idle.
 
 The firmware is the TI MCU+ SDK example ipc_rpmsg_echo_linux (MCU+ SDK for AM62Ax
 11.01.00.16) with a text console added. IPC with the DM R5F and the C7x is set to
