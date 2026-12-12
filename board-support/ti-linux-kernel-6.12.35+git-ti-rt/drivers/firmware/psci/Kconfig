@@ -2,6 +2,18 @@
 config ARM_PSCI_FW
 	bool
 
+config ARM_PSCI_NO_SYSTEM_SUSPEND
+	bool "Do not use PSCI SYSTEM_SUSPEND for suspend to RAM"
+	depends on ARM_PSCI_FW && SUSPEND
+	help
+	  Do not register PSCI SYSTEM_SUSPEND as the platform suspend method.
+	  Suspend to RAM then uses suspend-to-idle only, and "mem" in
+	  /sys/power/state selects suspend-to-idle.
+
+	  Mo62A sets this because its TI Edge AI device manager firmware runs
+	  the VPAC drivers on the DM R5F and cannot restore VPAC after Deep
+	  Sleep: the first VPAC job after resume hangs the device manager.
+
 config ARM_PSCI_CHECKER
 	bool "ARM PSCI checker"
 	depends on ARM_PSCI_FW && HOTPLUG_CPU && CPU_IDLE && !TORTURE_TEST
